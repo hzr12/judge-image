@@ -1,0 +1,45 @@
+name: Fetch and Push Judge Image
+
+on:
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/judge-pnp
+
+jobs:
+  fetch-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull original judge image
+        run: |
+          docker pull og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb
+
+      - name: Tag and push to ghcr.io
+        run: |
+          docker tag og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          echo "Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
+
+      - name: Also save as artifact (backup)
+        run: |
+          docker save og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb | gzip > judge-pnp.tar.gz
+          ls -lh judge-pnp.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: judge-pnp
+          path: judge-pnp.tar.gz
+          retention-days: 7
