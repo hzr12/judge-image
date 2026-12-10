@@ -1,0 +1,63 @@
+name: Fetch and Push Judge Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      mirror:
+        description: "Custom mirror registry (e.g. pages.huangzr.l2.ink). Leave empty for direct pull."
+        required: false
+        default: ""
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/judge-pnp
+  JUDGE_REF: "og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb"
+
+jobs:
+  fetch-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Determine source image
+        id: src
+        run: |
+          MIRROR="${{ inputs.mirror }}"
+          if [ -n "$MIRROR" ]; then
+            SRC="${MIRROR}/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb"
+          else
+            SRC="${{ env.JUDGE_REF }}"
+          fi
+          echo "source=$SRC" >> "$GITHUB_OUTPUT"
+          echo "Using source: $SRC"
+
+      - name: Pull judge image
+        run: |
+          docker pull "${{ steps.src.outputs.source }}"
+
+      - name: Tag and push to ghcr.io
+        run: |
+          docker tag "${{ steps.src.outputs.source }}" ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          echo "Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
+
+      - name: Save as artifact (backup)
+        run: |
+          docker save "${{ steps.src.outputs.source }}" | gzip > judge-pnp.tar.gz
+          ls -lh judge-pnp.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: judge-pnp
+          path: judge-pnp.tar.gz
+          retention-days: 7
