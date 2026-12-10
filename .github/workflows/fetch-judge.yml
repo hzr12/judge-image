@@ -1,0 +1,22 @@
+name: Fetch Judge Image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Pull judge image
+        run: |
+          docker pull og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb
+          docker save og2-edge.pequalnp.workers.dev/judge/pnp@sha256:908cb6fbb3e89a62cc0d2ab63f9bc11f2ef7236c7264fa6cd01b753a70e62abb | gzip > judge-pnp.tar.gz
+          ls -lh judge-pnp.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: judge-pnp
+          path: judge-pnp.tar.gz
+          retention-days: 7
